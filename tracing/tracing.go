@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	oteltrace "go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/bold-minds/obs/internal"
 	"github.com/bold-minds/obs/sampling"
@@ -26,8 +27,9 @@ func StartSpanWithSampling(ctx context.Context, component, operation string, isE
 	// Check if we should sample this operation
 	if sm := sampling.GetManager(); sm != nil {
 		if !sm.ShouldSample(component, operation, isError) {
-			// Return a no-op span if not sampling
-			return ctx, oteltrace.SpanFromContext(ctx)
+			// Return a proper no-op span so the parent span is not polluted
+			// with attributes meant for the skipped operation.
+			return noop.NewTracerProvider().Tracer("").Start(ctx, fmt.Sprintf("%s.%s", component, operation))
 		}
 	}
 	return StartSpan(ctx, component, operation)
