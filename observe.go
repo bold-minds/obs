@@ -47,7 +47,7 @@ func InitHoneycomb(ctx context.Context, cfg config.Config) (*providers.Honeycomb
 // GetTracer returns a tracer for the given component name
 // Maintains compatibility with original API
 func GetTracer(name string) oteltrace.Tracer {
-	return otel.Tracer(fmt.Sprintf("traverzer.%s", name))
+	return otel.Tracer(fmt.Sprintf("obs.%s", name))
 }
 
 // InitSampling initializes the global sampling manager

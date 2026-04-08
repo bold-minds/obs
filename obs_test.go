@@ -97,3 +97,17 @@ func TestEnvironmentConfig(t *testing.T) {
 		t.Error("Should have default service name")
 	}
 }
+
+func TestGetTracer(t *testing.T) {
+	// Test that GetTracer returns a non-nil tracer
+	tracer := GetTracer("mycomp")
+	if tracer == nil {
+		t.Error("GetTracer should return a non-nil tracer")
+	}
+
+	// Test that it returns a tracer for different component names
+	tracer2 := GetTracer("another_component")
+	if tracer2 == nil {
+		t.Error("GetTracer should return a non-nil tracer for different component names")
+	}
+}
