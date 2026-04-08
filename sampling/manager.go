@@ -8,40 +8,43 @@ import (
 	"github.com/bold-minds/obs/config"
 )
 
-// Global sampling manager instance
+// Global sampling manager instance.
 var (
+	globalMu        sync.RWMutex
 	samplingManager *Manager
-	samplingOnce    sync.Once
 )
 
-// Manager handles intelligent sampling decisions based on operation type
+// Manager handles intelligent sampling decisions based on operation type.
 type Manager struct {
 	config config.SamplingConfig
 	mu     sync.RWMutex
 }
 
-// Init initializes the global sampling manager
-func Init(config config.SamplingConfig) {
-	samplingOnce.Do(func() {
-		samplingManager = &Manager{
-			config: config,
-		}
-	})
+// Init initializes the global sampling manager if it has not been set.
+// Subsequent calls are no-ops. Use SetManager to replace the manager.
+func Init(cfg config.SamplingConfig) {
+	globalMu.Lock()
+	defer globalMu.Unlock()
+	if samplingManager == nil {
+		samplingManager = &Manager{config: cfg}
+	}
 }
 
-// GetManager returns the global sampling manager
+// SetManager replaces the global sampling manager with a new one.
+func SetManager(cfg config.SamplingConfig) {
+	globalMu.Lock()
+	defer globalMu.Unlock()
+	samplingManager = &Manager{config: cfg}
+}
+
+// GetManager returns the global sampling manager.
 func GetManager() *Manager {
+	globalMu.RLock()
+	defer globalMu.RUnlock()
 	return samplingManager
 }
 
-// resetGlobal resets the global singleton for test isolation.
-// Must only be called from tests.
-func resetGlobal() {
-	samplingManager = nil
-	samplingOnce = sync.Once{}
-}
-
-// ShouldSample determines if an operation should be sampled based on type and context
+// ShouldSample determines if an operation should be sampled based on type and context.
 func (sm *Manager) ShouldSample(operationType, operationName string, isError bool) bool {
 	if sm == nil {
 		return true // Default to sampling if not initialized
@@ -85,13 +88,13 @@ func shouldSampleAtRate(rate int) bool {
 	return rand.IntN(100) < rate
 }
 
-// UpdateConfig updates the sampling configuration at runtime
-func (sm *Manager) UpdateConfig(config config.SamplingConfig) {
+// UpdateConfig updates the sampling configuration at runtime.
+func (sm *Manager) UpdateConfig(cfg config.SamplingConfig) {
 	if sm == nil {
 		return
 	}
 
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
-	sm.config = config
+	sm.config = cfg
 }

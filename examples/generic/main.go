@@ -133,15 +133,3 @@ func trackCustomDomainEvents(ctx context.Context) {
 		WithString("status", "published").
 		Track(ctx)
 }
-
-// Example: Batch event tracking
-func trackBatchEvents(ctx context.Context) {
-	// You can also use the TrackEvent convenience function
-	obs.TrackEvent(ctx, "batch_job_completed", "operations", "etl", map[string]interface{}{
-		"job_id":           "job_123",
-		"records_processed": 10000,
-		"duration_seconds":  300,
-		"success":          true,
-		"output_file":      "data_2024_01_15.csv",
-	})
-}

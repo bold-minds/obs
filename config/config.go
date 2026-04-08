@@ -159,8 +159,10 @@ func (c Config) Validate() error {
 	if c.Sampling.UserEventSampleRate < 1 || c.Sampling.UserEventSampleRate > 100 {
 		return fmt.Errorf("user_event_sample_rate must be between 1 and 100")
 	}
-	if c.Sampling.HighVolumeSampleRate < 1 || c.Sampling.HighVolumeSampleRate > 100 {
-		return fmt.Errorf("high_volume_sample_rate must be between 1 and 100")
+	if len(c.Sampling.HighVolumeEndpoints) > 0 {
+		if c.Sampling.HighVolumeSampleRate < 1 || c.Sampling.HighVolumeSampleRate > 100 {
+			return fmt.Errorf("high_volume_sample_rate must be between 1 and 100")
+		}
 	}
 
 	return nil

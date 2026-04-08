@@ -59,7 +59,8 @@ func (h *HoneycombProvider) Init(ctx context.Context) error {
 		return fmt.Errorf("failed to create OTLP exporter: %w", err)
 	}
 
-	// Create resource with service information
+	// Create resource with service information.
+	// If this fails, shut down the exporter we already created.
 	res, err := resource.New(ctx,
 		resource.WithAttributes(
 			semconv.ServiceNameKey.String(h.config.ServiceName),
@@ -68,6 +69,7 @@ func (h *HoneycombProvider) Init(ctx context.Context) error {
 		),
 	)
 	if err != nil {
+		_ = exporter.Shutdown(context.Background())
 		return fmt.Errorf("failed to create resource: %w", err)
 	}
 
@@ -89,19 +91,17 @@ func (h *HoneycombProvider) Init(ctx context.Context) error {
 	return nil
 }
 
-// Shutdown gracefully shuts down the provider
+// Shutdown gracefully shuts down the provider. The caller controls
+// the deadline via ctx; this method does not add its own timeout.
 func (h *HoneycombProvider) Shutdown(ctx context.Context) error {
 	if h.tp == nil {
 		return nil
 	}
-	
-	shutdownCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	
-	if err := h.tp.Shutdown(shutdownCtx); err != nil {
+
+	if err := h.tp.Shutdown(ctx); err != nil {
 		return fmt.Errorf("error shutting down tracer provider: %w", err)
 	}
-	
+	h.tp = nil
 	return nil
 }
 

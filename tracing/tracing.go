@@ -78,14 +78,15 @@ func AddBusinessContext(span oteltrace.Span, scopeKey string, modelCount int, op
 	)
 }
 
-// AddDatabaseContext adds database operation context to a span
-func AddDatabaseContext(span oteltrace.Span, queryName, cypher string, paramCount int) {
+// AddDatabaseContext adds database operation context to a span.
+// The dbSystem parameter should identify the database (e.g. "neo4j", "postgres").
+// WARNING: cypher/statement may contain sensitive data — sanitise before passing.
+func AddDatabaseContext(span oteltrace.Span, dbSystem, queryName, statement string, paramCount int) {
 	span.SetAttributes(
-		attribute.String("db.system", "neo4j"),
+		attribute.String("db.system", dbSystem),
 		attribute.String("db.operation", queryName),
-		attribute.String("db.statement", cypher),
+		attribute.String("db.statement", statement),
 		attribute.Int("db.param_count", paramCount),
-		attribute.String("db.category", "graph_database"),
 	)
 }
 
@@ -123,12 +124,11 @@ func TrackAPIOperation(ctx context.Context, operation string, inputSize int) (co
 	return ctx, span
 }
 
-// TrackDatabaseOperation creates a span for database-level operations
+// TrackDatabaseOperation creates a span for database-level operations.
 func TrackDatabaseOperation(ctx context.Context, operation, queryName string, querySize int) (context.Context, oteltrace.Span) {
 	ctx, span := StartSpan(ctx, "db", operation)
 
 	span.SetAttributes(
-		attribute.String("db.system", "neo4j"),
 		attribute.String("db.operation", operation),
 	)
 
@@ -170,24 +170,25 @@ func TrackStoreOperation(ctx context.Context, operation string) (context.Context
 	return ctx, span
 }
 
-// TrackQueryExecution creates a span for individual query execution
-func TrackQueryExecution(ctx context.Context, queryName, cypher string, params map[string]any) (context.Context, oteltrace.Span) {
+// TrackQueryExecution creates a span for individual query execution.
+// WARNING: The statement string is recorded as a span attribute. Sanitise it
+// before passing if it may contain sensitive data.
+func TrackQueryExecution(ctx context.Context, queryName, statement string, params map[string]any) (context.Context, oteltrace.Span) {
 	ctx, span := StartSpan(ctx, "query", "exec")
 
 	span.SetAttributes(
 		attribute.String("query.name", queryName),
-		attribute.String("query.cypher", cypher),
+		attribute.String("query.statement", statement),
 		attribute.Int("query.param_count", len(params)),
-		attribute.String("query.category", "database_execution"),
 	)
 
 	return ctx, span
 }
 
-// FinishSpanWithResult finishes a span with timing and result metrics
+// FinishSpanWithResult finishes a span with timing and result metrics.
+// It calls span.End() — do not call End() separately after this.
 func FinishSpanWithResult(span oteltrace.Span, duration time.Duration, resultCount int, err error) {
 	span.SetAttributes(
-		attribute.String("duration", duration.String()),
 		attribute.Int64("duration_ms", duration.Milliseconds()),
 	)
 

@@ -23,8 +23,8 @@ import (
 // InitHoneycomb initializes OpenTelemetry with Honeycomb as the backend
 // This maintains compatibility with the original API
 func InitHoneycomb(ctx context.Context, cfg config.Config) (*providers.HoneycombProvider, func(), error) {
-	// Initialize sampling manager
-	sampling.Init(cfg.Sampling)
+	// Initialize or replace sampling manager
+	sampling.SetManager(cfg.Sampling)
 
 	provider := providers.NewHoneycombProvider(cfg)
 	if err := provider.Init(ctx); err != nil {
@@ -84,9 +84,10 @@ func AddBusinessContext(span oteltrace.Span, scopeKey string, modelCount int, op
 	tracing.AddBusinessContext(span, scopeKey, modelCount, operation)
 }
 
-// AddDatabaseContext adds database operation context to a span
-func AddDatabaseContext(span oteltrace.Span, queryName, cypher string, paramCount int) {
-	tracing.AddDatabaseContext(span, queryName, cypher, paramCount)
+// AddDatabaseContext adds database operation context to a span.
+// WARNING: statement may contain sensitive data — sanitise before passing.
+func AddDatabaseContext(span oteltrace.Span, dbSystem, queryName, statement string, paramCount int) {
+	tracing.AddDatabaseContext(span, dbSystem, queryName, statement, paramCount)
 }
 
 // AddPerformanceMetrics adds performance-related attributes to a span

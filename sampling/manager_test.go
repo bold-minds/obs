@@ -21,7 +21,7 @@ func cfg(trace, errRate, db, userEvent, highVolume int, endpoints ...string) con
 // TestShouldSample_ConcurrentAccess exercises ShouldSample from 100 goroutines
 // simultaneously to verify there is no data race on the RNG.
 func TestShouldSample_ConcurrentAccess(t *testing.T) {
-	resetGlobal()
+	ResetGlobal()
 	Init(cfg(50, 100, 50, 50, 10))
 
 	sm := GetManager()
@@ -42,7 +42,7 @@ func TestShouldSample_ConcurrentAccess(t *testing.T) {
 // TestShouldSample_ErrorPriority verifies that errors are always sampled when
 // ErrorSampleRate is 100, even if TraceSampleRate is 1.
 func TestShouldSample_ErrorPriority(t *testing.T) {
-	resetGlobal()
+	ResetGlobal()
 	Init(cfg(1, 100, 1, 1, 1))
 
 	sm := GetManager()
@@ -56,7 +56,7 @@ func TestShouldSample_ErrorPriority(t *testing.T) {
 // TestShouldSample_HighVolumeEndpoints verifies endpoints in the list use
 // HighVolumeSampleRate (0 here → never sampled) rather than TraceSampleRate (100).
 func TestShouldSample_HighVolumeEndpoints(t *testing.T) {
-	resetGlobal()
+	ResetGlobal()
 	// TraceSampleRate=100 but HighVolumeSampleRate=0 → high-volume endpoints never sampled.
 	Init(cfg(100, 100, 100, 100, 0, "Find", "FetchScope"))
 
@@ -80,7 +80,7 @@ func TestShouldSample_HighVolumeEndpoints(t *testing.T) {
 // TestShouldSample_OperationTypeRouting verifies db/store/query use DatabaseSampleRate
 // and user_event/analytics use UserEventSampleRate.
 func TestShouldSample_OperationTypeRouting(t *testing.T) {
-	resetGlobal()
+	ResetGlobal()
 	// DatabaseSampleRate=0, UserEventSampleRate=0, TraceSampleRate=100
 	Init(cfg(100, 100, 0, 0, 100))
 
@@ -140,7 +140,7 @@ func TestShouldSampleAtRate_Boundaries(t *testing.T) {
 // TestUpdateConfig verifies that UpdateConfig takes effect immediately so that
 // subsequent ShouldSample calls respect the new 0% trace rate.
 func TestUpdateConfig(t *testing.T) {
-	resetGlobal()
+	ResetGlobal()
 	Init(cfg(100, 100, 100, 100, 100))
 
 	sm := GetManager()

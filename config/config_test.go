@@ -153,6 +153,7 @@ func TestValidate_InvalidSamplingRates(t *testing.T) {
 				cfg.Sampling.UserEventSampleRate = tt.rateValue
 			case "highvolume":
 				cfg.Sampling.HighVolumeSampleRate = tt.rateValue
+				cfg.Sampling.HighVolumeEndpoints = []string{"Find"}
 			}
 
 			err := cfg.Validate()
