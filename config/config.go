@@ -111,7 +111,16 @@ func NewConfigFromEnv() (Config, error) {
 		}
 	}
 	if endpoints := os.Getenv("OBS_HIGH_VOLUME_ENDPOINTS"); endpoints != "" {
-		config.Sampling.HighVolumeEndpoints = strings.Split(endpoints, ",")
+		parts := strings.Split(endpoints, ",")
+		filtered := parts[:0]
+		for _, p := range parts {
+			if s := strings.TrimSpace(p); s != "" {
+				filtered = append(filtered, s)
+			}
+		}
+		if len(filtered) > 0 {
+			config.Sampling.HighVolumeEndpoints = filtered
+		}
 	}
 	if rate := os.Getenv("OBS_HIGH_VOLUME_SAMPLE_RATE"); rate != "" {
 		if r, err := strconv.Atoi(rate); err == nil && r >= 1 && r <= 100 {
