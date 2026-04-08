@@ -3,111 +3,127 @@ package obs
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/bold-minds/obs/config"
 )
 
-func TestBasicFunctionality(t *testing.T) {
-	ctx := context.Background()
+func TestGetTracer(t *testing.T) {
+	tracer := GetTracer("mycomp")
+	if tracer == nil {
+		t.Fatal("GetTracer returned nil")
+	}
+}
 
-	// Test configuration
+func TestNew_DisabledConfig(t *testing.T) {
 	cfg := config.DefaultConfig()
-	cfg.Enabled = false // Disable for testing
+	cfg.Enabled = false
 
-	// Test client creation
 	client, err := New(cfg)
 	if err != nil {
-		t.Fatalf("Failed to create client: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// Test initialization
-	if err := client.Init(ctx); err != nil {
-		t.Fatalf("Failed to initialize client: %v", err)
-	}
-
-	// Test shutdown
-	if err := client.Shutdown(ctx); err != nil {
-		t.Fatalf("Failed to shutdown client: %v", err)
+	if client == nil {
+		t.Fatal("client should not be nil")
 	}
 }
 
-func TestGlobalFunctions(t *testing.T) {
-	ctx := context.Background()
-
-	// Test global initialization
-	cfg := config.DefaultConfig()
-	cfg.Enabled = false // Disable for testing
-
-	if err := Init(ctx, cfg); err != nil {
-		t.Fatalf("Failed to initialize global client: %v", err)
-	}
-
-	// Test business tracking functions (should not panic when disabled)
-	TrackScopeOperation(ctx, "test", "tenant_123", true, 5)
-	TrackDataModelChanges(ctx, "TestModel", "add_field", 1, 100, true)
-	TrackQueryPerformance(ctx, "test_query", 50, 10, true, false)
-
-	// Test tracing functions
-	ctx, span := StartSpan(ctx, "test", "operation")
-	AddBusinessContext(span, "tenant_123", 1, "test")
-	span.End()
-
-	// Test tracked operation
-	ctx, op := TrackOperation(ctx, "test", "tracked_op")
-	time.Sleep(1 * time.Millisecond) // Simulate work
-	op.Success(1)
-
-	// Test shutdown
-	if err := Shutdown(ctx); err != nil {
-		t.Fatalf("Failed to shutdown global client: %v", err)
-	}
-}
-
-func TestConfigValidation(t *testing.T) {
-	// Test valid config
+func TestNew_InvalidConfig(t *testing.T) {
 	cfg := config.Config{
-		Enabled:     false,
-		ServiceName: "test",
-		Dataset:     "test",
-	}
-	if err := cfg.Validate(); err != nil {
-		t.Errorf("Valid config should not error: %v", err)
-	}
-
-	// Test invalid config (enabled but missing required fields)
-	cfg = config.Config{
 		Enabled: true,
 		// Missing required fields
 	}
-	if err := cfg.Validate(); err == nil {
-		t.Error("Invalid config should error")
+	_, err := New(cfg)
+	if err == nil {
+		t.Error("should fail with invalid enabled config")
 	}
 }
 
-func TestEnvironmentConfig(t *testing.T) {
-	// Test loading from environment (should work even with no env vars set)
-	cfg, err := config.NewConfigFromEnv()
+func TestClient_InitAndShutdown(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.DefaultConfig()
+	cfg.Enabled = false
+
+	client, err := New(cfg)
 	if err != nil {
-		t.Fatalf("Failed to load config from environment: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// Should have defaults
-	if cfg.ServiceName == "" {
-		t.Error("Should have default service name")
+	if err := client.Init(ctx); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+	if err := client.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown failed: %v", err)
 	}
 }
 
-func TestGetTracer(t *testing.T) {
-	// Test that GetTracer returns a non-nil tracer
-	tracer := GetTracer("mycomp")
-	if tracer == nil {
-		t.Error("GetTracer should return a non-nil tracer")
+func TestClient_Config(t *testing.T) {
+	cfg := config.DefaultConfig()
+	client, err := New(cfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
+	if client.Config().ServiceName != cfg.ServiceName {
+		t.Error("Config() should return the config passed to New()")
+	}
+}
 
-	// Test that it returns a tracer for different component names
-	tracer2 := GetTracer("another_component")
-	if tracer2 == nil {
-		t.Error("GetTracer should return a non-nil tracer for different component names")
+func TestGlobalInit_Disabled(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.DefaultConfig()
+	cfg.Enabled = false
+
+	if err := Init(ctx, cfg); err != nil {
+		t.Fatalf("Init failed: %v", err)
 	}
+	if GetClient() == nil {
+		t.Error("GetClient should return non-nil after Init")
+	}
+	if err := Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown failed: %v", err)
+	}
+}
+
+func TestGlobalInitFromEnv(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("OBS_ENABLED", "false")
+
+	if err := InitFromEnv(ctx); err != nil {
+		t.Fatalf("InitFromEnv failed: %v", err)
+	}
+	if err := Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown failed: %v", err)
+	}
+}
+
+func TestShutdown_NilClient(t *testing.T) {
+	globalClient = nil
+	ctx := context.Background()
+	if err := Shutdown(ctx); err != nil {
+		t.Errorf("Shutdown on nil client should not error: %v", err)
+	}
+}
+
+func TestGlobalTracing_DoesNotPanic(t *testing.T) {
+	ctx := context.Background()
+	cfg := config.DefaultConfig()
+	cfg.Enabled = false
+	_ = Init(ctx, cfg)
+	defer Shutdown(ctx)
+
+	// All of these should work without panicking
+	TrackScopeOperation(ctx, "test", "t1", true, 5)
+	TrackDataModelChanges(ctx, "Model", "add", 1, 10, true)
+	TrackQueryPerformance(ctx, "q1", 50, 10, true, false)
+	TrackUserActivity(ctx, "login", "t1", 100, 200, true)
+	TrackResourceUsage(ctx, "handler", 256.0, 45.0, 10)
+	TrackErrorPattern(ctx, "timeout", "E001", "save", "db", 3)
+
+	ctx2, span := StartSpan(ctx, "test", "op")
+	AddBusinessContext(span, "t1", 1, "test")
+	AddMemoryMetrics(span)
+	span.End()
+
+	_, op := TrackOperation(ctx2, "api", "test_op")
+	op.Success(1)
+
+	NewEvent("test", "cat", "dom").WithString("k", "v").Track(ctx)
 }
