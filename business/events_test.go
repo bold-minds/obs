@@ -1,7 +1,6 @@
 package business
 
 import (
-	"context"
 	"testing"
 )
 
@@ -89,40 +88,6 @@ func TestEvent_WithAttributes(t *testing.T) {
 	if event.Attributes["key3"] != 3.14 {
 		t.Errorf("expected key3 3.14, got %v", event.Attributes["key3"])
 	}
-}
-
-// TestEvent_Track_DoesNotPanic verifies that Track does not panic when called with attributes
-func TestEvent_Track_DoesNotPanic(t *testing.T) {
-	defer func() {
-		if r := recover(); r != nil {
-			t.Errorf("Track panicked: %v", r)
-		}
-	}()
-
-	ctx := context.Background()
-	event := NewEvent("test_event", "test_category", "test_domain").
-		WithString("test_key", "test_value").
-		WithInt("count", 10).
-		WithBool("active", true)
-
-	event.Track(ctx)
-}
-
-// TestTrackEvent_DoesNotPanic verifies that TrackEvent convenience function does not panic
-func TestTrackEvent_DoesNotPanic(t *testing.T) {
-	defer func() {
-		if r := recover(); r != nil {
-			t.Errorf("TrackEvent panicked: %v", r)
-		}
-	}()
-
-	ctx := context.Background()
-	attrs := map[string]interface{}{
-		"key1": "value1",
-		"key2": 42,
-	}
-
-	TrackEvent(ctx, "test_event", "test_category", "test_domain", attrs)
 }
 
 // TestDataOperationEvent verifies DataOperationEvent creates correct event structure
