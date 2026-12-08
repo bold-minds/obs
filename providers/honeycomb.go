@@ -1,3 +1,5 @@
+// Package providers sets up the OpenTelemetry tracer provider and exporter.
+// Honeycomb, over OTLP/HTTP, is the only provider.
 package providers
 
 import (

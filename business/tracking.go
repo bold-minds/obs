@@ -1,16 +1,16 @@
-// Package business provides domain-specific tracking functions.
-// These are convenience wrappers around the generic event system for backward compatibility.
-// For new projects, consider using the generic Event system in events.go instead.
 package business
 
 import (
 	"context"
 )
 
-// TrackScopeOperation tracks tenant scope management operations
-// DEPRECATED: This is a tvzr-specific function. Use the generic Event system for new projects.
+// Fixed-shape event helpers. Each records one event with a fixed set of
+// attributes. New code can use NewEvent or the builders in events.go,
+// which accept any extra attributes.
+
+// TrackScopeOperation records a scope_operation event.
 func TrackScopeOperation(ctx context.Context, operation, scopeKey string, success bool, recordsAffected int) {
-	NewEvent("scope_operation", "tenant_management", "scope").
+	NewEvent("scope_operation", "scope_management", "scope").
 		WithString("operation", operation).
 		WithString("scope_key", scopeKey).
 		WithBool("success", success).
@@ -18,8 +18,8 @@ func TrackScopeOperation(ctx context.Context, operation, scopeKey string, succes
 		Track(ctx)
 }
 
-// TrackDataModelChanges tracks schema/model definition changes
-// DEPRECATED: This is a tvzr-specific function. Use the generic Event system for new projects.
+// TrackDataModelChanges records a model_change event for a schema or model
+// definition change.
 func TrackDataModelChanges(ctx context.Context, modelName, changeType string, fieldCount, recordsAffected int, success bool) {
 	NewEvent("model_change", "definition_management", "model").
 		WithString("model", modelName).
@@ -30,8 +30,8 @@ func TrackDataModelChanges(ctx context.Context, modelName, changeType string, fi
 		Track(ctx)
 }
 
-// TrackFieldOperation tracks field-level operations (type changes, deletions, etc.)
-// DEPRECATED: This is a tvzr-specific function. Use the generic Event system for new projects.
+// TrackFieldOperation records a field_operation event (type change,
+// deletion and so on).
 func TrackFieldOperation(ctx context.Context, modelName, fieldName, operation string, success bool, valuesAffected int) {
 	NewEvent("field_operation", "definition_management", "field").
 		WithString("model", modelName).
@@ -42,8 +42,9 @@ func TrackFieldOperation(ctx context.Context, modelName, fieldName, operation st
 		Track(ctx)
 }
 
-// TrackDataOperationResult tracks high-level data operations (save, find, delete)
-// DEPRECATED: This is a tvzr-specific function. Use DataOperationEvent() or the generic Event system for new projects.
+// TrackDataOperationResult records a data_operation event (save, find,
+// delete) with its scope key, counts and dry-run flag. DataOperationEvent
+// builds the same event without the scope key, model count and dry-run flag.
 func TrackDataOperationResult(ctx context.Context, operation, scopeKey string, modelCount, recordsAffected int, success bool, dryRun bool) {
 	NewEvent("data_operation", "data_management", "records").
 		WithString("operation", operation).
@@ -55,20 +56,18 @@ func TrackDataOperationResult(ctx context.Context, operation, scopeKey string, m
 		Track(ctx)
 }
 
-// TrackQueryPerformance tracks database query performance metrics
-// Use QueryPerformanceEvent() for new projects.
+// TrackQueryPerformance records QueryPerformanceEvent.
 func TrackQueryPerformance(ctx context.Context, queryName string, durationMs int64, resultCount int, success bool, cached bool) {
 	QueryPerformanceEvent(queryName, durationMs, resultCount, success, cached).Track(ctx)
 }
 
-// TrackResourceUsage tracks system resource utilization
-// Use ResourceUsageEvent() for new projects.
+// TrackResourceUsage records ResourceUsageEvent.
 func TrackResourceUsage(ctx context.Context, operation string, memoryMB, cpuPercent float64, connectionCount int) {
 	ResourceUsageEvent(operation, memoryMB, cpuPercent, connectionCount).Track(ctx)
 }
 
-// TrackUserActivity tracks customer/user activity patterns
-// DEPRECATED: This is a tvzr-specific function. Use UserActivityEvent() or the generic Event system for new projects.
+// TrackUserActivity records UserActivityEvent with the scope key, input
+// size and response time added.
 func TrackUserActivity(ctx context.Context, operation, scopeKey string, inputSizeKB int, responseTimeMs int64, success bool) {
 	UserActivityEvent(operation, success).
 		WithString("scope_key", scopeKey).
@@ -77,8 +76,7 @@ func TrackUserActivity(ctx context.Context, operation, scopeKey string, inputSiz
 		Track(ctx)
 }
 
-// TrackErrorPattern tracks error patterns for analysis
-// Use ErrorPatternEvent() for new projects.
+// TrackErrorPattern records ErrorPatternEvent.
 func TrackErrorPattern(ctx context.Context, errorType, errorCode, operation, component string, frequency int) {
 	ErrorPatternEvent(errorType, errorCode, operation, component, frequency).Track(ctx)
 }

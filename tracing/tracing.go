@@ -1,3 +1,6 @@
+// Package tracing starts and finishes OpenTelemetry spans with the
+// attributes obs uses: sampled operations, errors, database, data and API
+// context, and memory metrics.
 package tracing
 
 import (
@@ -22,7 +25,9 @@ func StartSpan(ctx context.Context, component, operation string) (context.Contex
 	return tracer.Start(ctx, fmt.Sprintf("%s.%s", component, operation))
 }
 
-// StartSpanWithSampling creates a span with intelligent sampling based on operation type
+// StartSpanWithSampling is StartSpan behind the global sampling manager:
+// when the manager decides not to sample, it returns a non-recording span.
+// With no manager set, every operation is sampled.
 func StartSpanWithSampling(ctx context.Context, component, operation string, isError bool) (context.Context, oteltrace.Span) {
 	// Check if we should sample this operation
 	if sm := sampling.GetManager(); sm != nil {
@@ -79,8 +84,8 @@ func AddBusinessContext(span oteltrace.Span, scopeKey string, modelCount int, op
 }
 
 // AddDatabaseContext adds database operation context to a span.
-// The dbSystem parameter should identify the database (e.g. "neo4j", "postgres").
-// WARNING: cypher/statement may contain sensitive data — sanitise before passing.
+// The dbSystem parameter should identify the database (e.g. "postgresql", "mysql").
+// WARNING: statement is recorded as-is; remove sensitive values first.
 func AddDatabaseContext(span oteltrace.Span, dbSystem, queryName, statement string, paramCount int) {
 	span.SetAttributes(
 		attribute.String("db.system", dbSystem),
@@ -110,7 +115,8 @@ func AddMemoryMetrics(span oteltrace.Span) {
 	)
 }
 
-// TrackAPIOperation creates a span for API-level operations with rich context
+// TrackAPIOperation creates a span for API-level operations with the input
+// size and memory metrics
 func TrackAPIOperation(ctx context.Context, operation string, inputSize int) (context.Context, oteltrace.Span) {
 	ctx, span := StartSpan(ctx, "api", operation)
 

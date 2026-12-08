@@ -8,13 +8,14 @@ import (
 	oteltrace "go.opentelemetry.io/otel/trace"
 )
 
-// TrackedOperation provides ultra-concise tracing for business operations
+// TrackedOperation is a span plus its start time, ended with Success or Error.
 type TrackedOperation struct {
 	span  oteltrace.Span
 	start time.Time
 }
 
-// TrackOperation starts a tracked operation with intelligent sampling
+// TrackOperation starts a tracked operation, sampled by the global sampling
+// manager with operationType choosing the rate.
 func TrackOperation(ctx context.Context, operationType, name string, attrs ...attribute.KeyValue) (context.Context, *TrackedOperation) {
 	// Use sampling-aware span creation (assume not an error initially)
 	ctx, span := StartSpanWithSampling(ctx, operationType, name, false)

@@ -38,12 +38,12 @@ func simulateUserSignup(ctx context.Context) {
 	time.Sleep(50 * time.Millisecond)
 
 	// Track user activity
-	obs.TrackUserActivity(ctx, "signup", "tenant_123", 2048, 50, true)
+	obs.TrackUserActivity(ctx, "signup", "account_123", 2048, 50, true)
 }
 
 func simulateDataOperation(ctx context.Context) {
 	// Track data operation with business context
-	ctx, span := obs.TrackDataOperation(ctx, "save", "tenant_123", 5, false)
+	ctx, span := obs.TrackDataOperation(ctx, "save", "account_123", 5, false)
 	defer func() {
 		obs.FinishSpanWithResult(span, 100*time.Millisecond, 5, nil)
 	}()
@@ -52,7 +52,7 @@ func simulateDataOperation(ctx context.Context) {
 	time.Sleep(100 * time.Millisecond)
 
 	// Track the result
-	obs.TrackDataOperationResult(ctx, "save", "tenant_123", 5, 100, true, false)
+	obs.TrackDataOperationResult(ctx, "save", "account_123", 5, 100, true, false)
 }
 
 func simulateAPIOperation(ctx context.Context) {
