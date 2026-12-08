@@ -18,27 +18,22 @@ jobs:
       matrix:
         include:
           # Primary testing: Latest Go on all platforms (time/concurrency testing)
-          - go-version: '1.24'
+          - go-version: '1.26'
             os: ubuntu-latest
-          - go-version: '1.24'
+          - go-version: '1.26'
             os: windows-latest
-          - go-version: '1.24'
+          - go-version: '1.26'
             os: macos-latest
-          # Compatibility testing: Min supported Go on Linux only
-          - go-version: '1.22'
-            os: ubuntu-latest
-          # Intermediate compatibility: Go 1.23 on Linux only
-          - go-version: '1.23'
+          # Compatibility testing: min supported Go (go.mod says 1.25) on Linux only
+          - go-version: '1.25'
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
-    env:
-      GOTOOLCHAIN: go1.25.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go-version }}
       - name: Install dependencies
@@ -63,7 +58,7 @@ jobs:
       
       # Generate badge data from CI metrics (only from primary job)
       - name: Generate badge data
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.24'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -141,15 +136,15 @@ jobs:
           fi
           
       - name: Generate GitHub App Token for Badge Commits
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.24'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
         id: app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.BADGE_BOT_APP_ID }}
           private-key: ${{ secrets.BADGE_BOT_PRIVATE_KEY }}
 
       - name: Commit badges to main branch
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.24'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
