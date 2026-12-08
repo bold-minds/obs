@@ -1,3 +1,5 @@
+// Package providers sets up the OpenTelemetry tracer provider and exporter.
+// Honeycomb, over OTLP/HTTP, is the only provider.
 package providers
 
 import (
@@ -14,10 +16,15 @@ import (
 	"github.com/bold-minds/obs/config"
 )
 
+// honeycombTracesURL is Honeycomb's OTLP/HTTP traces endpoint (US region).
+const honeycombTracesURL = "https://api.honeycomb.io/v1/traces"
+
 // HoneycombProvider implements the Provider interface for Honeycomb
 type HoneycombProvider struct {
 	config config.Config
 	tp     *trace.TracerProvider
+	// tracesURL is where spans are sent; tests point it at a local server.
+	tracesURL string
 }
 
 // Provider defines the interface for observability providers
@@ -30,14 +37,19 @@ type Provider interface {
 // NewHoneycombProvider creates a new Honeycomb provider
 func NewHoneycombProvider(config config.Config) *HoneycombProvider {
 	return &HoneycombProvider{
-		config: config,
+		config:    config,
+		tracesURL: honeycombTracesURL,
 	}
 }
 
-// Init initializes the Honeycomb provider
+// Init initializes the provider. When the config is disabled it creates a
+// tracer provider with no exporter and leaves the global provider alone.
+// When enabled it validates the config, creates the OTLP/HTTP exporter and
+// a batching tracer provider sampled at TraceSampleRate, and installs it as
+// the global OpenTelemetry tracer provider.
 func (h *HoneycombProvider) Init(ctx context.Context) error {
 	if !h.config.Enabled {
-		// Return a no-op tracer provider when disabled
+		// A tracer provider with no exporter; it is not installed globally.
 		h.tp = trace.NewTracerProvider()
 		return nil
 	}
@@ -48,7 +60,7 @@ func (h *HoneycombProvider) Init(ctx context.Context) error {
 
 	// Create OTLP HTTP exporter for Honeycomb
 	exporter, err := otlptracehttp.New(ctx,
-		otlptracehttp.WithEndpoint("https://api.honeycomb.io"),
+		otlptracehttp.WithEndpointURL(h.tracesURL),
 		otlptracehttp.WithHeaders(map[string]string{
 			"x-honeycomb-team":    h.config.APIKey,
 			"x-honeycomb-dataset": h.config.Dataset,

@@ -1,3 +1,9 @@
+// Package business records business events as OpenTelemetry spans.
+//
+// An Event has a name, category, domain and free-form attributes; Track
+// records it as one span named "business.<name>" on the global tracer
+// provider. The builders (DataOperationEvent and so on) and the Track*
+// helpers produce common event shapes.
 package business
 
 import (
@@ -72,7 +78,7 @@ func (e *Event) Track(ctx context.Context) {
 
 	// Convert attributes to OpenTelemetry attributes
 	attrs := make([]attribute.KeyValue, 0, len(e.Attributes)+3)
-	
+
 	// Add standard attributes
 	attrs = append(attrs,
 		attribute.String("business.event", e.Name),

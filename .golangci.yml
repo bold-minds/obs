@@ -1,134 +1,58 @@
+# golangci-lint configuration shared by the bold-minds Go libraries.
+#
+# Copy this file unchanged; it has no per-repo values. Schema: v2
+# (https://golangci-lint.run/usage/configuration/). CI pins the
+# golangci-lint version in .github/workflows/test.yaml; run the same
+# version locally:
+#
+#   go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
 version: "2"
-run:
-  relative-path-mode: wd
+
 linters:
-  default: none
+  # "standard" = errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
   enable:
-    - depguard
-    - errcheck
-    - godox
-    - gosec
-    - govet
-    - ineffassign
-    - staticcheck
-    - unused
+    - errorlint  # errors compared or type-asserted without errors.Is/As
+    - godox      # TODO/FIXME comments belong in issues, not on main
+    - gosec      # common security mistakes
+    - misspell   # misspelled English words in comments and strings
+    - nolintlint # every //nolint names a linter and says why
+    - unconvert  # conversions to the type a value already has
+
   settings:
-    cyclop:
-      max-complexity: 30
-      package-average: 10
-    depguard:
-      rules:
-        main:
-          files:
-            - $all
-          allow:
-            - $gostd
-            - github.com/bold-minds/obs
-            - go.opentelemetry.io/otel
-            - go.opentelemetry.io/otel/attribute
-            - go.opentelemetry.io/otel/codes
-            - go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
-            - go.opentelemetry.io/otel/sdk
-            - go.opentelemetry.io/otel/sdk/resource
-            - go.opentelemetry.io/otel/sdk/trace
-            - go.opentelemetry.io/otel/semconv/v1.21.0
-            - go.opentelemetry.io/otel/trace
-            - go.opentelemetry.io/otel/trace/noop
     errcheck:
       check-type-assertions: true
-    funlen:
-      lines: 100
-      statements: 50
-      ignore-comments: true
-    gocognit:
-      min-complexity: 20
-    gochecksumtype:
-      default-signifies-exhaustive: false
-    gocritic:
-      settings:
-        captLocal:
-          paramsOnly: false
-        underef:
-          skipRecvDeref: false
+    godox:
+      # "BUG" is left out: tests use "BUG-<n>:" to label regressions.
+      keywords:
+        - TODO
+        - FIXME
     govet:
-      disable:
-        - fieldalignment
       enable-all: true
+      disable:
+        - fieldalignment # struct field order is chosen for readability
       settings:
         shadow:
           strict: true
-    inamedparam:
-      skip-single-param: true
-    mnd:
-      ignored-functions:
-        - args.Error
-        - flag.Arg
-        - flag.Duration.*
-        - flag.Float.*
-        - flag.Int.*
-        - flag.Uint.*
-        - os.Chmod
-        - os.Mkdir.*
-        - os.OpenFile
-        - os.WriteFile
-        - prometheus.ExponentialBuckets.*
-        - prometheus.LinearBuckets
-    nakedret:
-      max-func-lines: 0
     nolintlint:
       require-explanation: true
       require-specific: true
-      allow-no-explanation:
-        - funlen
-        - gocognit
-        - lll
-    perfsprint:
-      strconcat: false
-    reassign:
-      patterns:
-        - .*
-    rowserrcheck:
-      packages:
-        - github.com/jmoiron/sqlx
-    sloglint:
-      no-global: all
-      context: scope
-    usetesting:
-      os-temp-dir: true
+
   exclusions:
     generated: lax
+    # Upstream presets for well-known false positives, e.g. unchecked
+    # errors from fmt.Print* and (*bytes.Buffer).Write.
     presets:
-      - comments
       - common-false-positives
-      - legacy
       - std-error-handling
-    rules:
-      - linters:
-          - godot
-        source: (noinspection|TODO)
-      - linters:
-          - gocritic
-        source: //noinspection
-      - linters:
-          - bodyclose
-          - dupl
-          - errcheck
-          - funlen
-          - goconst
-          - gosec
-          - noctx
-          - wrapcheck
-        path: _test\.go
-    paths:
-      - third_party$
-      - builtin$
-      - examples$
-issues:
-  max-same-issues: 50
+
 formatters:
+  enable:
+    - gofmt
   exclusions:
     generated: lax
-    paths:
-      - third_party$
-      - builtin$
-      - examples$
+
+issues:
+  # Report every finding instead of the default 3 per linter and file.
+  max-issues-per-linter: 0
+  max-same-issues: 0

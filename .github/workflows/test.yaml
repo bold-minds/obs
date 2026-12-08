@@ -1,171 +1,190 @@
-name: test
+# CI for the bold-minds Go libraries.
+#
+# Copy this file unchanged except for the values under "Per-repo values"
+# in the env block below. Everything else is shared:
+#
+# - The oldest Go version tested is read from go.mod by actions/setup-go.
+#   It uses the `toolchain` line if go.mod has one, else the `go` line,
+#   so leave `toolchain` out of go.mod if you want the floor tested.
+# - Actions are pinned to full commit SHAs; Dependabot (github-actions
+#   ecosystem in .github/dependabot.yml) keeps the SHAs and the version
+#   comments current.
+# - Branch protection should require the single "ci-ok" check, which
+#   passes only when every other job in this workflow passed.
+name: tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+  workflow_dispatch:
 
+# Read-only token for every job. Nothing here writes to the repository;
+# the coverage badge is written to a gist with the GIST_TOKEN secret.
 permissions:
-  contents: write
-  pull-requests: read
-  security-events: read
-  actions: read
+  contents: read
+
+# One run per branch or pull request. A new push to a pull request
+# cancels the run it supersedes; runs on main are never cancelled, so
+# every commit on main gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # ---- Per-repo values --------------------------------------------------
+  # Gist that holds coverage.json for the README coverage badge. Leave it
+  # empty to skip the badge update. When set, the GIST_TOKEN secret must
+  # hold a token with the `gist` scope.
+  COVERAGE_GIST_ID: ''
+  # Minimum total statement coverage, in percent. 0 turns the check off.
+  COVERAGE_FLOOR: '95'
+  # ---- Shared values ----------------------------------------------------
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.10.0
 
 jobs:
-  test:
-    strategy:
-      matrix:
-        include:
-          # Primary testing: Latest Go on all platforms (time/concurrency testing)
-          - go-version: '1.26'
-            os: ubuntu-latest
-          - go-version: '1.26'
-            os: windows-latest
-          - go-version: '1.26'
-            os: macos-latest
-          # Compatibility testing: min supported Go (go.mod says 1.25) on Linux only
-          - go-version: '1.25'
-            os: ubuntu-latest
-    runs-on: ${{ matrix.os }}
-    env:
-      BADGE_KEY_SET: ${{ secrets.BADGE_BOT_PRIVATE_KEY != '' }}
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ matrix.go-version }}
-      - name: Install dependencies
-        run: go mod download
-      
-      # Build validation (cross-platform)
-      - name: Build validation
-        run: |
-          go build ./...
-          go mod tidy
-          git diff --exit-code go.mod go.sum
-      
-      # Unit tests with race detection
-      - name: Run tests (Unix)
-        if: runner.os != 'Windows'
-        run: go test -v -race -coverprofile=coverage.out ./...
-      - name: Run tests (Windows)
-        if: runner.os == 'Windows'
-        run: go test -v -coverprofile="coverage.out" ./...
-      - name: Run benchmarks
-        run: go test -bench=. -benchmem ./...
-      
-      # Generate badge data from CI metrics (only from primary job)
-      - name: Generate badge data
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p .github/badges
-          
-          # Install golangci-lint v2 directly (due to third-party action restrictions)
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-          
-          # Generate coverage badge from existing coverage.out
-          if [[ -f "coverage.out" ]]; then
-            COVERAGE=$(go test -coverprofile=temp_coverage.out ./. 2>/dev/null | grep "coverage:" | grep -oE '[0-9]+\.[0-9]+%' | sed 's/%//' | head -1)
-            rm -f temp_coverage.out 2>/dev/null
-            
-            if [[ -z "$COVERAGE" ]]; then
-              COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
-            fi
-            
-            if (( $(echo "$COVERAGE >= 80" | bc -l) )); then
-              echo '{"schemaVersion":1,"label":"coverage","message":"'$COVERAGE'%","color":"brightgreen"}' > .github/badges/coverage.json
-            elif (( $(echo "$COVERAGE >= 60" | bc -l) )); then
-              echo '{"schemaVersion":1,"label":"coverage","message":"'$COVERAGE'%","color":"yellow"}' > .github/badges/coverage.json
-            else
-              echo '{"schemaVersion":1,"label":"coverage","message":"'$COVERAGE'%","color":"red"}' > .github/badges/coverage.json
-            fi
-          fi
-          
-          # Generate Go version badge
-          GO_VERSION=$(go version | grep -oE 'go[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
-          echo '{"schemaVersion":1,"label":"Go","message":"'$GO_VERSION'","color":"00ADD8"}' > .github/badges/go-version.json
-          
-          # Generate last updated badge
-          LAST_COMMIT_DATE=$(git log -1 --format=%cd --date=short)
-          echo '{"schemaVersion":1,"label":"last updated","message":"'$LAST_COMMIT_DATE'","color":"teal"}' > .github/badges/last-updated.json
-          
-          # Generate golangci-lint badge (v2 doesn't support --out-format, use exit code)
-          if golangci-lint run; then
-            echo '{"schemaVersion":1,"label":"golangci-lint","message":"0 issues","color":"brightgreen"}' > .github/badges/golangci-lint.json
-          else
-            # Count issues by running again and capturing output
-            ISSUES=$(golangci-lint run 2>&1 | grep -c "^.*\.go:" || echo "0")
-            if [[ $ISSUES -eq 0 ]]; then
-              echo '{"schemaVersion":1,"label":"golangci-lint","message":"passing","color":"brightgreen"}' > .github/badges/golangci-lint.json
-            else
-              echo '{"schemaVersion":1,"label":"golangci-lint","message":"'$ISSUES' issues","color":"red"}' > .github/badges/golangci-lint.json
-            fi
-          fi
-          
-          # Generate comprehensive security badge (Dependabot + Code Scanning)
-          echo "🔍 Checking security alerts..."
-          DEPENDABOT_ALERTS=$(gh api repos/bold-minds/id/dependabot/alerts --jq 'length' 2>/dev/null || echo "0")
-          echo "Dependabot alerts: $DEPENDABOT_ALERTS"
-          
-          # Debug code scanning API access
-          echo "🔍 Checking code scanning alerts..."
-          gh api repos/bold-minds/id/code-scanning/alerts 2>&1 | head -5 || echo "Code scanning API failed"
-          CODE_SCANNING_ALERTS=$(gh api repos/bold-minds/id/code-scanning/alerts --jq '[.[] | select(.state == "open")] | length' 2>/dev/null || echo "0")
-          echo "Code scanning alerts: $CODE_SCANNING_ALERTS"
-          
-          TOTAL_ALERTS=$((DEPENDABOT_ALERTS + CODE_SCANNING_ALERTS))
-          OPEN_PRS=$(gh pr list --author "app/dependabot" --state open --json number --jq 'length' 2>/dev/null || echo "0")
-          echo "Total alerts: $TOTAL_ALERTS, Open PRs: $OPEN_PRS"
-          
-          if [[ $TOTAL_ALERTS -gt 0 ]]; then
-            if [[ $DEPENDABOT_ALERTS -gt 0 && $CODE_SCANNING_ALERTS -gt 0 ]]; then
-              echo '{"schemaVersion":1,"label":"security","message":"'$TOTAL_ALERTS' alerts","color":"red"}' > .github/badges/dependabot.json
-            elif [[ $DEPENDABOT_ALERTS -gt 0 ]]; then
-              echo '{"schemaVersion":1,"label":"security","message":"'$DEPENDABOT_ALERTS' dependency alerts","color":"red"}' > .github/badges/dependabot.json
-            else
-              echo '{"schemaVersion":1,"label":"security","message":"'$CODE_SCANNING_ALERTS' code alerts","color":"red"}' > .github/badges/dependabot.json
-            fi
-          elif [[ $OPEN_PRS -gt 0 ]]; then
-            echo '{"schemaVersion":1,"label":"dependabot","message":"'$OPEN_PRS' updates","color":"blue"}' > .github/badges/dependabot.json
-          else
-            echo '{"schemaVersion":1,"label":"security","message":"all clear","color":"brightgreen"}' > .github/badges/dependabot.json
-          fi
-          
-      # Badge commits need the badge bot's private key; skip them where it isn't set.
-      - name: Generate GitHub App Token for Badge Commits
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26' && env.BADGE_KEY_SET == 'true'
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.BADGE_BOT_APP_ID }}
-          private-key: ${{ secrets.BADGE_BOT_PRIVATE_KEY }}
 
-      - name: Commit badges to main branch
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26' && env.BADGE_KEY_SET == 'true'
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+
+      - name: gofmt
         run: |
-          # Configure git with GitHub App identity and authentication
-          git config --global user.name "Badge Automation Bot"
-          git config --global user.email "action@github.com"
-          
-          # Configure git to use the GitHub App token for authentication
-          git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
-          
-          # Add badge files to git
-          git add .github/badges/
-          
-          # Commit if there are changes
-          if git diff --staged --quiet; then
-            echo "No badge changes to commit"
-          else
-            git commit -m "chore: update badges from CI run ${{ github.run_number }} [skip ci]"
-            # Push with GitHub App token as GITHUB_TOKEN (standard pattern for repository ruleset bypass)
-            git push origin HEAD:main
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
           fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go mod tidy
+        run: |
+          go mod tidy
+          if [ -n "$(git status --porcelain -- go.mod go.sum)" ]; then
+            echo "go.mod or go.sum is not tidy; run 'go mod tidy' and commit:"
+            git diff -- go.mod go.sum
+            exit 1
+          fi
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.go }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        # "go.mod" = the version go.mod declares (the oldest supported);
+        # "stable" = the latest Go release.
+        go: [go.mod, stable]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      # Fail instead of silently downloading a newer toolchain, so the
+      # go.mod leg really tests the version go.mod declares.
+      GOTOOLCHAIN: local
+    defaults:
+      run:
+        # bash on every OS, so quoting and flags behave the same on Windows.
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go != 'go.mod' && matrix.go || '' }}
+          go-version-file: ${{ matrix.go == 'go.mod' && 'go.mod' || '' }}
+
+      - name: Build
+        run: go build ./...
+
+      # The race detector runs on Linux only; the other legs run the same
+      # tests without it.
+      - name: Test
+        run: |
+          args=(-count=1 -coverprofile=coverage.out)
+          if [ "$RUNNER_OS" = "Linux" ]; then args+=(-race); fi
+          go test "${args[@]}" ./...
+
+      # Each benchmark runs once (b.N = 1) to prove it compiles and does
+      # not panic. Timings from shared runners are noise, so none are kept.
+      - name: Benchmarks (smoke)
+        run: go test -run='^$' -bench=. -benchtime=1x ./...
+
+      - name: Coverage
+        id: coverage
+        if: runner.os == 'Linux' && matrix.go == 'stable'
+        run: |
+          pct="$(go tool cover -func=coverage.out | awk '/^total:/ { sub(/%/, "", $3); print $3 }')"
+          echo "pct=$pct" >> "$GITHUB_OUTPUT"
+          echo "Total coverage: ${pct}% (floor: ${COVERAGE_FLOOR}%)"
+          awk -v p="$pct" -v f="$COVERAGE_FLOOR" 'BEGIN { exit !(p + 0 >= f + 0) }'
+
+      - name: Update coverage badge
+        if: >-
+          runner.os == 'Linux' && matrix.go == 'stable' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          env.COVERAGE_GIST_ID != ''
+        uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: ${{ env.COVERAGE_GIST_ID }}
+          filename: coverage.json
+          label: coverage
+          message: ${{ steps.coverage.outputs.pct }}%
+          valColorRange: ${{ steps.coverage.outputs.pct }}
+          minColorRange: 50
+          maxColorRange: 95
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+
+      # Reports known vulnerabilities in dependencies and the standard
+      # library that the code actually calls.
+      - name: govulncheck
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+
+  # The one check to require in branch protection. A job skipped because
+  # a job it needs failed counts as passing there, so this job runs
+  # always() and fails unless every job it needs succeeded.
+  ci-ok:
+    if: always()
+    needs: [lint, test, vulncheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              exit 1
+            fi
+          done

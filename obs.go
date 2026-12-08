@@ -85,7 +85,7 @@ func Init(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 
-	if err := client.Init(ctx); err != nil {
+	if err = client.Init(ctx); err != nil {
 		return err
 	}
 
@@ -102,7 +102,7 @@ func InitFromEnv(ctx context.Context) error {
 		return err
 	}
 
-	if err := client.Init(ctx); err != nil {
+	if err = client.Init(ctx); err != nil {
 		return err
 	}
 

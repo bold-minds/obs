@@ -2,130 +2,78 @@ package tracing
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"testing"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+
+	"github.com/bold-minds/obs/sampling"
 )
 
-// TestTrackOperation_ReturnsNonNil verifies that TrackOperation returns a non-nil
-// TrackedOperation that can be used to record success.
-func TestTrackOperation_ReturnsNonNil(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperation(ctx, "test", "operation")
-	if op == nil {
-		t.Fatal("TrackOperation returned nil operation")
+func TestTrackOperation_Success(t *testing.T) {
+	rec := recordSpans(t)
+	sampling.SetManager(rates(100, 100, 100, 100))
+
+	_, op := TrackOperation(context.Background(), "api", "signup", attribute.String("plan", "pro"))
+	op.AddAttributes(attribute.Int("step", 2))
+	if !op.Span().IsRecording() {
+		t.Fatal("Span() should return the live, recording span")
 	}
+	op.Success(3, attribute.Bool("welcome_sent", true))
 
-	// Verify we can call Success without panicking
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("Success panicked: %v", r)
-		}
-	}()
-	op.Success(1)
-}
-
-// TestTrackOperation_WithAttributes verifies that TrackOperation accepts multiple
-// attributes of different types and does not panic when Success is called.
-func TestTrackOperation_WithAttributes(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperation(
-		ctx,
-		"test",
-		"operation",
-		attribute.String("key1", "value1"),
-		attribute.Int("key2", 42),
+	s := onlyEnded(t, rec)
+	if s.Name() != "api.signup" {
+		t.Errorf("name = %q, want api.signup", s.Name())
+	}
+	if s.Status().Code != codes.Ok {
+		t.Errorf("status = %v, want Ok", s.Status().Code)
+	}
+	assertAttrs(t, s,
+		attribute.String("plan", "pro"),
+		attribute.Int("step", 2),
+		attribute.Bool("welcome_sent", true),
+		attribute.Bool("operation.success", true),
+		attribute.Int("result.count", 3),
 	)
-	if op == nil {
-		t.Fatal("TrackOperation returned nil operation")
-	}
-
-	// Verify Success does not panic with attributes
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("Success panicked: %v", r)
-		}
-	}()
-	op.Success(1)
 }
 
-// TestTrackOperationWithError_ReturnsNonNil verifies that TrackOperationWithError
-// returns a non-nil TrackedOperation that can record errors.
-func TestTrackOperationWithError_ReturnsNonNil(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperationWithError(ctx, "test", "operation")
-	if op == nil {
-		t.Fatal("TrackOperationWithError returned nil operation")
+func TestTrackOperationWithError_Error(t *testing.T) {
+	rec := recordSpans(t)
+	// Trace rate 0 but error rate 100: only the error path is sampled.
+	sampling.SetManager(rates(0, 100, 0, 0))
+	t.Cleanup(func() { sampling.SetManager(rates(100, 100, 100, 100)) })
+
+	_, skipped := TrackOperation(context.Background(), "api", "pay")
+	skipped.Success(1)
+	if n := len(rec.Ended()); n != 0 {
+		t.Fatalf("TrackOperation at trace rate 0 recorded %d spans, want 0", n)
 	}
 
-	// Verify we can call Error without panicking
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("Error panicked: %v", r)
-		}
-	}()
-	op.Error(fmt.Errorf("test"), "test_error")
+	_, op := TrackOperationWithError(context.Background(), "api", "pay", attribute.String("provider", "card"))
+	op.Error(errors.New("declined"), "payment_failed", attribute.String("reason", "funds"))
+
+	s := onlyEnded(t, rec)
+	if s.Status().Code != codes.Error {
+		t.Errorf("status = %v, want Error", s.Status().Code)
+	}
+	assertAttrs(t, s,
+		attribute.String("provider", "card"),
+		attribute.String("reason", "funds"),
+		attribute.String("error.type", "generic"),
+		attribute.String("error.message", "declined"),
+		attribute.String("error.operation", "payment_failed"),
+		attribute.Bool("operation.success", false),
+	)
 }
 
-// TestTrackedOperation_Duration verifies that Duration() returns the elapsed time
-// since the operation was started, and that it's at least the time we slept.
 func TestTrackedOperation_Duration(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperation(ctx, "test", "operation")
-	if op == nil {
-		t.Fatal("TrackOperation returned nil operation")
-	}
-
-	// Sleep for 10ms
+	recordSpans(t)
+	_, op := TrackOperation(context.Background(), "test", "operation")
 	time.Sleep(10 * time.Millisecond)
-
-	// Verify Duration is at least 10ms
-	duration := op.Duration()
-	if duration < 10*time.Millisecond {
-		t.Fatalf("Duration() returned %v, expected >= 10ms", duration)
+	if d := op.Duration(); d < 10*time.Millisecond {
+		t.Fatalf("Duration() = %v, want >= 10ms", d)
 	}
-
-	// Clean up the operation
-	op.Success(1)
-}
-
-// TestTrackedOperation_Span verifies that Span() returns a non-nil span
-// for advanced usage.
-func TestTrackedOperation_Span(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperation(ctx, "test", "operation")
-	if op == nil {
-		t.Fatal("TrackOperation returned nil operation")
-	}
-
-	span := op.Span()
-	if span == nil {
-		t.Fatal("Span() returned nil")
-	}
-
-	// Clean up the operation
-	op.Success(1)
-}
-
-// TestTrackedOperation_AddAttributes verifies that AddAttributes can add additional
-// attributes to an ongoing operation without panicking.
-func TestTrackedOperation_AddAttributes(t *testing.T) {
-	ctx := context.Background()
-	_, op := TrackOperation(ctx, "test", "operation")
-	if op == nil {
-		t.Fatal("TrackOperation returned nil operation")
-	}
-
-	// Verify AddAttributes does not panic
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("AddAttributes panicked: %v", r)
-		}
-	}()
-	op.AddAttributes(attribute.String("dynamic_key", "dynamic_value"))
-
-	// Clean up the operation
 	op.Success(1)
 }

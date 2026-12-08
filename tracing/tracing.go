@@ -1,8 +1,13 @@
+// Package tracing starts and finishes OpenTelemetry spans with the
+// attributes obs uses: sampled operations, errors, database, data and API
+// context, and memory metrics.
 package tracing
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"time"
 
@@ -22,7 +27,9 @@ func StartSpan(ctx context.Context, component, operation string) (context.Contex
 	return tracer.Start(ctx, fmt.Sprintf("%s.%s", component, operation))
 }
 
-// StartSpanWithSampling creates a span with intelligent sampling based on operation type
+// StartSpanWithSampling is StartSpan behind the global sampling manager:
+// when the manager decides not to sample, it returns a non-recording span.
+// With no manager set, every operation is sampled.
 func StartSpanWithSampling(ctx context.Context, component, operation string, isError bool) (context.Context, oteltrace.Span) {
 	// Check if we should sample this operation
 	if sm := sampling.GetManager(); sm != nil {
@@ -49,11 +56,13 @@ func TraceError(span oteltrace.Span, err error, operation string) {
 	span.RecordError(err)
 	span.SetStatus(codes.Error, operation+" failed")
 
-	// Add structured error attributes for analysis
-	if exErr, ok := err.(internal.Exception); ok {
+	// Add structured error attributes for analysis. errors.As also finds an
+	// Exception wrapped with fmt.Errorf("...: %w", ex).
+	var exErr internal.Exception
+	if errors.As(err, &exErr) {
 		span.SetAttributes(
 			attribute.String("error.type", "exception"),
-			attribute.Int("error.code", int(exErr.Code())),
+			attribute.Int("error.code", exErr.Code()),
 			attribute.String("error.message", exErr.Message()),
 			attribute.String("error.operation", operation),
 			attribute.String("error.category", "business_logic"),
@@ -79,8 +88,8 @@ func AddBusinessContext(span oteltrace.Span, scopeKey string, modelCount int, op
 }
 
 // AddDatabaseContext adds database operation context to a span.
-// The dbSystem parameter should identify the database (e.g. "neo4j", "postgres").
-// WARNING: cypher/statement may contain sensitive data — sanitise before passing.
+// The dbSystem parameter should identify the database (e.g. "postgresql", "mysql").
+// WARNING: statement is recorded as-is; remove sensitive values first.
 func AddDatabaseContext(span oteltrace.Span, dbSystem, queryName, statement string, paramCount int) {
 	span.SetAttributes(
 		attribute.String("db.system", dbSystem),
@@ -104,13 +113,23 @@ func AddMemoryMetrics(span oteltrace.Span) {
 	runtime.ReadMemStats(&m)
 
 	span.SetAttributes(
-		attribute.Int64("memory.heap_bytes", int64(m.HeapInuse)),
-		attribute.Int64("memory.sys_bytes", int64(m.Sys)),
+		attribute.Int64("memory.heap_bytes", clampInt64(m.HeapInuse)),
+		attribute.Int64("memory.sys_bytes", clampInt64(m.Sys)),
 		attribute.Int64("memory.gc_count", int64(m.NumGC)),
 	)
 }
 
-// TrackAPIOperation creates a span for API-level operations with rich context
+// clampInt64 converts u to int64, capping it at math.MaxInt64 instead of
+// wrapping to a negative number.
+func clampInt64(u uint64) int64 {
+	if u > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(u)
+}
+
+// TrackAPIOperation creates a span for API-level operations with the input
+// size and memory metrics
 func TrackAPIOperation(ctx context.Context, operation string, inputSize int) (context.Context, oteltrace.Span) {
 	ctx, span := StartSpan(ctx, "api", operation)
 

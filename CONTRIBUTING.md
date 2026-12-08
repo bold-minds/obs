@@ -6,9 +6,8 @@ Thank you for your interest in contributing! We welcome contributions that impro
 
 ### Prerequisites
 
-- **Go 1.22+**
+- **Go**, at least the version in `go.mod`
 - **Git**
-- **golangci-lint** (optional, for comprehensive linting)
 
 ### Development Setup
 
@@ -64,10 +63,13 @@ For significant changes, please create an issue to discuss:
 
 3. **Validate your changes**:
    ```bash
-   go fmt ./...
+   gofmt -l .
    go vet ./...
    go test -race ./...
+   go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
    ```
+   These are the checks CI runs (`.github/workflows/test.yaml`).
 
 4. **Commit your changes**:
    ```bash

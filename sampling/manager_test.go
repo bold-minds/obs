@@ -58,14 +58,14 @@ func TestShouldSample_ErrorPriority(t *testing.T) {
 func TestShouldSample_HighVolumeEndpoints(t *testing.T) {
 	ResetGlobal()
 	// TraceSampleRate=100 but HighVolumeSampleRate=0 → high-volume endpoints never sampled.
-	Init(cfg(100, 100, 100, 100, 0, "Find", "FetchScope"))
+	Init(cfg(100, 100, 100, 100, 0, "Find", "ListItems"))
 
 	sm := GetManager()
 	for range 100 {
 		if sm.ShouldSample("http", "Find", false) {
 			t.Fatal("expected high-volume endpoint to never be sampled when HighVolumeSampleRate=0")
 		}
-		if sm.ShouldSample("http", "fetchscope", false) { // case-insensitive
+		if sm.ShouldSample("http", "listitems", false) { // case-insensitive
 			t.Fatal("expected case-insensitive high-volume endpoint to never be sampled")
 		}
 	}

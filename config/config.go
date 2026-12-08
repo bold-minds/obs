@@ -1,3 +1,5 @@
+// Package config holds the obs configuration, its defaults, loading from
+// OBS_* environment variables, and validation.
 package config
 
 import (
@@ -22,24 +24,28 @@ type Config struct {
 
 // SamplingConfig controls various sampling rates to manage event volume
 type SamplingConfig struct {
-	// TraceSampleRate controls what percentage of traces are sampled (1-100)
-	// Lower values = fewer events. Example: 10 = 10% of traces sampled
+	// TraceSampleRate is the percentage of traces kept (1-100). It is used
+	// twice: as the exporter's trace-ID ratio sampler, which applies to every
+	// span, and as the rate for tracked operations of any type not listed
+	// below. Example: 10 = 10% of traces sampled
 	TraceSampleRate int `mapstructure:"trace_sample_rate" json:"trace_sample_rate"`
 
-	// ErrorSampleRate controls sampling for error traces (1-100)
-	// Typically higher than TraceSampleRate to ensure error visibility
+	// ErrorSampleRate controls sampling for tracked operations started with
+	// TrackOperationWithError (1-100). The trace-ID ratio sampler still
+	// applies on top, so it cannot raise error traces above TraceSampleRate.
 	ErrorSampleRate int `mapstructure:"error_sample_rate" json:"error_sample_rate"`
 
-	// DatabaseSampleRate controls sampling for database operation spans (1-100)
-	// Can be lower since DB ops are high-volume
+	// DatabaseSampleRate controls sampling for tracked operations of type
+	// "db", "store" or "query" (1-100). Can be lower since DB ops are high-volume
 	DatabaseSampleRate int `mapstructure:"database_sample_rate" json:"database_sample_rate"`
 
-	// UserEventSampleRate controls sampling for custom user activity events (1-100)
-	// Business analytics events via TrackUserActivity
+	// UserEventSampleRate controls sampling for tracked operations of type
+	// "user_event" or "analytics" (1-100). Business events recorded with
+	// Event.Track and the Track* helpers are not sampled by this manager.
 	UserEventSampleRate int `mapstructure:"user_event_sample_rate" json:"user_event_sample_rate"`
 
-	// HighVolumeEndpoints lists API endpoints that should use reduced sampling
-	// Example: ["Find", "FetchScope"] for read-heavy operations
+	// HighVolumeEndpoints lists operation names that should use reduced sampling
+	// Example: ["Find", "List"] for read-heavy operations
 	HighVolumeEndpoints []string `mapstructure:"high_volume_endpoints" json:"high_volume_endpoints"`
 
 	// HighVolumeSampleRate is the reduced sample rate for high-volume endpoints (1-100)
@@ -145,7 +151,7 @@ func (c Config) Validate() error {
 	if c.ServiceName == "" {
 		return fmt.Errorf("service_name is required when observability is enabled")
 	}
-	
+
 	// Validate sampling rates
 	if c.Sampling.TraceSampleRate < 1 || c.Sampling.TraceSampleRate > 100 {
 		return fmt.Errorf("trace_sample_rate must be between 1 and 100")

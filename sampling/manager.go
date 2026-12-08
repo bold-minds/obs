@@ -1,3 +1,5 @@
+// Package sampling decides whether a tracked operation is sampled, using
+// per-operation-type rates from config.SamplingConfig.
 package sampling
 
 import (
@@ -14,7 +16,8 @@ var (
 	samplingManager *Manager
 )
 
-// Manager handles intelligent sampling decisions based on operation type.
+// Manager makes sampling decisions based on operation type, operation name
+// and whether the operation is an error. It is safe for concurrent use.
 type Manager struct {
 	config config.SamplingConfig
 	mu     sync.RWMutex
@@ -85,7 +88,7 @@ func shouldSampleAtRate(rate int) bool {
 	if rate >= 100 {
 		return true
 	}
-	return rand.IntN(100) < rate
+	return rand.IntN(100) < rate //nolint:gosec // G404: a sampling decision needs speed, not unpredictability
 }
 
 // UpdateConfig updates the sampling configuration at runtime.

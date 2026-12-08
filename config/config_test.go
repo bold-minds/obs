@@ -108,10 +108,10 @@ func TestValidate_EnabledMissingServiceName(t *testing.T) {
 // TestValidate_InvalidSamplingRates tests table-driven validation of sampling rates
 func TestValidate_InvalidSamplingRates(t *testing.T) {
 	tests := []struct {
-		name        string
-		rateField   string
-		rateValue   int
-		shouldFail  bool
+		name       string
+		rateField  string
+		rateValue  int
+		shouldFail bool
 	}{
 		{"TraceSampleRate 0", "trace", 0, true},
 		{"TraceSampleRate 101", "trace", 101, true},
