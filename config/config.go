@@ -151,7 +151,7 @@ func (c Config) Validate() error {
 	if c.ServiceName == "" {
 		return fmt.Errorf("service_name is required when observability is enabled")
 	}
-	
+
 	// Validate sampling rates
 	if c.Sampling.TraceSampleRate < 1 || c.Sampling.TraceSampleRate > 100 {
 		return fmt.Errorf("trace_sample_rate must be between 1 and 100")

@@ -17,7 +17,11 @@ func main() {
 	if err := obs.InitFromEnv(ctx); err != nil {
 		log.Printf("Failed to initialize observability: %v", err)
 	}
-	defer obs.Shutdown(ctx)
+	defer func() {
+		if err := obs.Shutdown(ctx); err != nil {
+			log.Printf("Failed to shut down observability: %v", err)
+		}
+	}()
 
 	// Example 1: Generic event tracking for any business domain
 	trackECommerceEvents(ctx)

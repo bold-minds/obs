@@ -5,7 +5,9 @@ package tracing
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"time"
 
@@ -54,11 +56,13 @@ func TraceError(span oteltrace.Span, err error, operation string) {
 	span.RecordError(err)
 	span.SetStatus(codes.Error, operation+" failed")
 
-	// Add structured error attributes for analysis
-	if exErr, ok := err.(internal.Exception); ok {
+	// Add structured error attributes for analysis. errors.As also finds an
+	// Exception wrapped with fmt.Errorf("...: %w", ex).
+	var exErr internal.Exception
+	if errors.As(err, &exErr) {
 		span.SetAttributes(
 			attribute.String("error.type", "exception"),
-			attribute.Int("error.code", int(exErr.Code())),
+			attribute.Int("error.code", exErr.Code()),
 			attribute.String("error.message", exErr.Message()),
 			attribute.String("error.operation", operation),
 			attribute.String("error.category", "business_logic"),
@@ -109,10 +113,19 @@ func AddMemoryMetrics(span oteltrace.Span) {
 	runtime.ReadMemStats(&m)
 
 	span.SetAttributes(
-		attribute.Int64("memory.heap_bytes", int64(m.HeapInuse)),
-		attribute.Int64("memory.sys_bytes", int64(m.Sys)),
+		attribute.Int64("memory.heap_bytes", clampInt64(m.HeapInuse)),
+		attribute.Int64("memory.sys_bytes", clampInt64(m.Sys)),
 		attribute.Int64("memory.gc_count", int64(m.NumGC)),
 	)
+}
+
+// clampInt64 converts u to int64, capping it at math.MaxInt64 instead of
+// wrapping to a negative number.
+func clampInt64(u uint64) int64 {
+	if u > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(u)
 }
 
 // TrackAPIOperation creates a span for API-level operations with the input

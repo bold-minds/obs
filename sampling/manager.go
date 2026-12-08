@@ -88,7 +88,7 @@ func shouldSampleAtRate(rate int) bool {
 	if rate >= 100 {
 		return true
 	}
-	return rand.IntN(100) < rate
+	return rand.IntN(100) < rate //nolint:gosec // G404: a sampling decision needs speed, not unpredictability
 }
 
 // UpdateConfig updates the sampling configuration at runtime.

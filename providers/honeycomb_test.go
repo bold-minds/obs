@@ -249,7 +249,7 @@ func TestShutdown_ExpiredContext(t *testing.T) {
 	if p.GetTracerProvider() == nil {
 		t.Error("a failed Shutdown should keep the tracer provider")
 	}
-	if err := p.Shutdown(context.Background()); err != nil {
+	if err = p.Shutdown(context.Background()); err != nil {
 		t.Errorf("retry Shutdown: %v", err)
 	}
 }

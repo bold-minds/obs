@@ -47,10 +47,10 @@ func TestClient_InitAndShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if err := client.Init(ctx); err != nil {
+	if err = client.Init(ctx); err != nil {
 		t.Fatalf("Init failed: %v", err)
 	}
-	if err := client.Shutdown(ctx); err != nil {
+	if err = client.Shutdown(ctx); err != nil {
 		t.Fatalf("Shutdown failed: %v", err)
 	}
 }
@@ -106,8 +106,14 @@ func TestGlobalTracing_DoesNotPanic(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.DefaultConfig()
 	cfg.Enabled = false
-	_ = Init(ctx, cfg)
-	defer Shutdown(ctx)
+	if err := Init(ctx, cfg); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := Shutdown(ctx); err != nil {
+			t.Errorf("Shutdown failed: %v", err)
+		}
+	})
 
 	// All of these should work without panicking
 	TrackScopeOperation(ctx, "test", "t1", true, 5)

@@ -78,7 +78,7 @@ func (e *Event) Track(ctx context.Context) {
 
 	// Convert attributes to OpenTelemetry attributes
 	attrs := make([]attribute.KeyValue, 0, len(e.Attributes)+3)
-	
+
 	// Add standard attributes
 	attrs = append(attrs,
 		attribute.String("business.event", e.Name),

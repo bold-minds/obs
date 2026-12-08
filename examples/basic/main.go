@@ -17,7 +17,11 @@ func main() {
 		log.Printf("Failed to initialize observability: %v", err)
 		// Continue without observability in this example
 	}
-	defer obs.Shutdown(ctx)
+	defer func() {
+		if err := obs.Shutdown(ctx); err != nil {
+			log.Printf("Failed to shut down observability: %v", err)
+		}
+	}()
 
 	// Example 2: Track a business operation
 	simulateUserSignup(ctx)
@@ -57,7 +61,7 @@ func simulateDataOperation(ctx context.Context) {
 
 func simulateAPIOperation(ctx context.Context) {
 	// Track API operation with error handling
-	ctx, op := obs.TrackOperationWithError(ctx, "critical", "payment_processing")
+	_, op := obs.TrackOperationWithError(ctx, "critical", "payment_processing")
 
 	// Simulate some processing
 	time.Sleep(25 * time.Millisecond)
