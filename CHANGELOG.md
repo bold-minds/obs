@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.1] — 2026-12-08
+## [0.2.0] — 2026-12-08
 
 ### Security
 - Dependencies bumped past the vulnerabilities govulncheck reported as
@@ -59,11 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0] — 2026-12-08
 
 First tagged release: OpenTelemetry tracing with a Honeycomb exporter
-(its endpoint was wrong; fixed in 0.1.1), configuration from `OBS_*` environment variables, per-operation-type
+(its endpoint was wrong; fixed in 0.2.0), configuration from `OBS_*` environment variables, per-operation-type
 sampling, tracked operations, and business events. Includes the
 thread-safe sampling manager (`math/rand/v2`), non-recording spans for
 skipped operations, and Dependabot updates through December 8th, 2026.
 
-[Unreleased]: https://github.com/bold-minds/obs/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/bold-minds/obs/compare/v0.1.0...v0.1.1
+[Unreleased]: https://github.com/bold-minds/obs/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/bold-minds/obs/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bold-minds/obs/releases/tag/v0.1.0

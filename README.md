@@ -7,7 +7,7 @@
 Package obs wraps OpenTelemetry tracing with sampling and business-event helpers.
 Exports to Honeycomb via OTLP/HTTP; other backends are not yet supported.
 
-Status: pre-1.0 (v0.1.x). The API may change before v1.0. Changes are
+Status: pre-1.0 (v0.2.x). The API may change before v1.0. Changes are
 listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Why
