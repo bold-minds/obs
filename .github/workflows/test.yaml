@@ -36,7 +36,7 @@ env:
   # Gist that holds coverage.json for the README coverage badge. Leave it
   # empty to skip the badge update. When set, the GIST_TOKEN secret must
   # hold a token with the `gist` scope.
-  COVERAGE_GIST_ID: ''
+  COVERAGE_GIST_ID: '6da77a38bb9c5b76c0140755b3bd06f1'
   # Minimum total statement coverage, in percent. 0 turns the check off.
   COVERAGE_FLOOR: '95'
   # ---- Shared values ----------------------------------------------------
