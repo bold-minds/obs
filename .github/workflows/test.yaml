@@ -28,6 +28,8 @@ jobs:
           - go-version: '1.25'
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
+    env:
+      BADGE_KEY_SET: ${{ secrets.BADGE_BOT_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -135,8 +137,9 @@ jobs:
             echo '{"schemaVersion":1,"label":"security","message":"all clear","color":"brightgreen"}' > .github/badges/dependabot.json
           fi
           
+      # Badge commits need the badge bot's private key; skip them where it isn't set.
       - name: Generate GitHub App Token for Badge Commits
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26' && env.BADGE_KEY_SET == 'true'
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
@@ -144,7 +147,7 @@ jobs:
           private-key: ${{ secrets.BADGE_BOT_PRIVATE_KEY }}
 
       - name: Commit badges to main branch
-        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.go-version == '1.26' && env.BADGE_KEY_SET == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
