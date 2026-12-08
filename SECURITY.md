@@ -17,7 +17,7 @@ Only the **latest released minor version** receives security patches.
 
 Report via **[GitHub Security Advisories](https://github.com/bold-minds/obs/security/advisories/new)**. This creates a confidential channel between you and the maintainers.
 
-If the Security Advisories flow is unavailable, email **security@bold-minds.com**.
+If the Security Advisories flow is unavailable, email **admin@boldminds.tech**.
 
 ### 2. What to Include
 
